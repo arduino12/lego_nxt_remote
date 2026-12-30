@@ -4,22 +4,31 @@
   python bt_pair.py 00:16:53:04:82:50
 
 The NXT beeps and asks for the passkey on its screen - press its orange button to accept 1234.
+
+  python bt_pair.py --unpair [00:16:53:04:82:50]
+
+removes the pairing again, and with it the NXT's Bluetooth COM port.
 """
 import asyncio
 import sys
 
 from winrt.windows.devices.bluetooth import BluetoothDevice
-from winrt.windows.devices.enumeration import DevicePairingKinds, DevicePairingResultStatus
+from winrt.windows.devices.enumeration import DevicePairingKinds, DevicePairingResultStatus, DeviceUnpairingResultStatus
 
 PIN = '1234'
 
 
-async def main(addr):
+async def main(addr, unpair=False):
     dev = await BluetoothDevice.from_bluetooth_address_async(int(addr.replace(':', ''), 16))
     if dev is None:
         sys.exit(f'{addr} not found (is the NXT on, with Bluetooth on?)')
     info = dev.device_information
     print(f'{dev.name or "?"} {addr}: paired={info.pairing.is_paired}')
+    if unpair:
+        if info.pairing.is_paired:
+            res = await info.pairing.unpair_async()
+            print(f'unpair: {DeviceUnpairingResultStatus(res.status).name}')
+        return
     if info.pairing.is_paired:
         return
 
@@ -42,4 +51,5 @@ async def main(addr):
 
 
 if __name__ == '__main__':
-    asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else '00:16:53:04:82:50'))
+    args = [a for a in sys.argv[1:] if a != '--unpair']
+    asyncio.run(main(args[0] if args else '00:16:53:04:82:50', unpair='--unpair' in sys.argv))
